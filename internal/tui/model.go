@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"fmt"
-
 	tea "charm.land/bubbletea/v2"
 	"geetard/internal/client"
 	"geetard/internal/config"
@@ -41,6 +39,7 @@ type Model struct {
 	ValueIdx      int
 	InValues      bool
 	LibraryDir    string
+	PrintDir      string
 	Saved         []library.Record
 	LibCursor     int
 }
@@ -52,6 +51,7 @@ func New(c *client.Client, sel config.Selections, dir string) Model {
 		Sel:        sel,
 		ConfigDir:  dir,
 		LibraryDir: config.DataDir(),
+		PrintDir:   config.PrintDir(),
 		AutoOn:     sel.Autoscroll == "on",
 		AutoMs:     config.IntervalMs(sel.ScrollSpeed),
 	}
@@ -171,53 +171,27 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) View() tea.View {
-	var content string
-	switch m.State {
-	case StateSearch:
-		content = searchView(m)
-	case StateReader:
-		content = readerView(m)
-	case StateSettings:
-		content = settingsView(m)
-	case StateHelp:
-		content = helpView(m)
-	case StateLibrary:
-		content = libraryView(m)
-	default:
-		st := theme.Apply(theme.Must(m.Sel.Theme))
-		title := st.Title.Render(fmt.Sprintf("terminal GEETARD — %s", m.State))
-		body := st.Body.Render(placeholder(m.State))
-		footer := st.Footer.Render(footerKeys(m.State))
-		content = title + "\n\n" + body + "\n\n" + footer
-	}
+	content := m.viewContent()
 	v := tea.NewView("")
 	v.AltScreen = true
 	v.SetContent(content)
 	return v
 }
 
-func placeholder(s State) string {
-	switch s {
+func (m Model) viewContent() string {
+	switch m.State {
 	case StateSearch:
-		return "type / to search"
+		return searchView(m)
 	case StateReader:
-		return "tab"
+		return readerView(m)
 	case StateSettings:
-		return "settings"
+		return settingsView(m)
 	case StateHelp:
-		return "help"
+		return helpView(m)
+	case StateLibrary:
+		return libraryView(m)
 	default:
-		return ""
-	}
-}
-
-func footerKeys(s State) string {
-	switch s {
-	case StateReader:
-		return "j/k scroll   space page   a autoscroll   s settings   ? help   q back"
-	case StateSettings, StateHelp:
-		return "esc back   q quit"
-	default:
-		return "/ search   l library   s settings   ? help   t theme   q quit"
+		st := m.styles()
+		return m.chrome(string(m.State), "", "", m.bodyBox(st).Render(st.Body.Render("nothing here")), "q quit")
 	}
 }

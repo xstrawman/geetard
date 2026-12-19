@@ -39,6 +39,7 @@ func Cycle(name string) string {
 
 type Styles struct {
 	Box, Body, Chord, Title, Footer, Selected lipgloss.Style
+	Wordmark, Rule, Status, Meta              lipgloss.Style
 }
 
 func Apply(t Theme) Styles {
@@ -50,9 +51,13 @@ func Apply(t Theme) Styles {
 		Box:      box,
 		Body:     lipgloss.NewStyle().Foreground(sec),
 		Chord:    lipgloss.NewStyle().Foreground(tert).Bold(true),
-		Title:    lipgloss.NewStyle().Foreground(prim),
-		Footer:   lipgloss.NewStyle().Faint(true).Foreground(tert).Align(lipgloss.Center),
-		Selected: lipgloss.NewStyle().Foreground(tert),
+		Title:    lipgloss.NewStyle().Foreground(prim).Bold(true),
+		Footer:   lipgloss.NewStyle().Faint(true).Foreground(sec),
+		Selected: lipgloss.NewStyle().Foreground(tert).Bold(true),
+		Wordmark: lipgloss.NewStyle().Foreground(prim).Bold(true),
+		Rule:     lipgloss.NewStyle().Faint(true).Foreground(prim),
+		Status:   lipgloss.NewStyle().Foreground(tert),
+		Meta:     lipgloss.NewStyle().Faint(true).Foreground(sec),
 	}
 }
 

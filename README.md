@@ -3,7 +3,7 @@
 TUI tab reader. Search a song, open a chord sheet, sit in an old-school theme.
 
 Never talks to `ultimate-guitar.com`. Catalog comes from public freetar instances
-(`freetar.habedieeh.re`, `tabs.adast.dk`, then `freetar.de` as a last try).
+(`tabs.utilibre.org`, `freetar.habedieeh.re`, then `freetar.de` as a last try).
 
 ```bash
 go test ./...
@@ -18,9 +18,23 @@ Install on this machine:
 geetard
 ```
 
-Keys: `/` search, enter open, `l` library, `s` settings, `a` autoscroll, `t` theme, `q` back/quit.
+Keys: `/` search, enter open, `l` library, `s` settings, `a` autoscroll, `t` theme, `p` print, `q` back/quit.
 
 See `docs/superpowers/specs/2026-08-17-terminal-geetard-design.md`.
+
+## Print
+
+In the reader, press `p`. Geetard writes a print-ready PDF to
+`~/.local/share/geetard/print/` and shows the path in the footer.
+
+The sheet is made for one-man-band use: US Letter, 0.5 in margins, big
+Courier type (up to 30 pt), chords in bold over the lyrics. The font grows to
+fill the printable page. A short song fits on one page. A long one continues on
+more pages at 7 pt.
+
+```bash
+xdg-open ~/.local/share/geetard/print/
+```
 
 ## ChromeOS (Chromebook)
 

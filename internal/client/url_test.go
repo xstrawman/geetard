@@ -12,6 +12,9 @@ func TestDefaultSearchHosts_doesNotLeadWithDeadFreetar(t *testing.T) {
 	if DefaultSearchHosts[0] == "https://freetar.de" || DefaultSearchHost == "https://freetar.de" {
 		t.Fatal("freetar.de search is dead; do not try it first")
 	}
+	if DefaultSearchHost != "https://tabs.utilibre.org" || DefaultTabHost != "https://tabs.utilibre.org" {
+		t.Fatalf("first host should be tabs.utilibre.org, got %q / %q", DefaultSearchHost, DefaultTabHost)
+	}
 	joined := strings.Join(DefaultSearchHosts, " ")
 	if strings.Contains(joined, "ultimate-guitar.com") {
 		t.Fatal(joined)

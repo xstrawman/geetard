@@ -9,6 +9,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"geetard/internal/client"
 	"geetard/internal/config"
+	"geetard/internal/printsheet"
 	"geetard/internal/theme"
 )
 
@@ -51,6 +52,13 @@ func (m Model) updateReaderKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "]":
 		m.AutoMs -= 50
 		m.AutoMs = clampAutoMs(m.AutoMs)
+	case "p":
+		path, err := printsheet.Write(m.PrintDir, m.Tab)
+		if err != nil {
+			m.Status = "print failed: " + err.Error()
+		} else {
+			m.Status = "printed " + path
+		}
 	}
 	return m, nil
 }
@@ -75,13 +83,10 @@ func (m Model) clampScroll() Model {
 }
 
 func (m Model) readerAvailWidth() int {
-	w := m.Width
-	if w <= 0 {
-		w = 80
-	}
-	w -= 6
-	if m.Sel.Diagrams == "sidebar" && m.Width >= 80 && len(m.Tab.Shapes) > 0 {
-		w = w * 2 / 3
+	w := m.contentWidth(m.styles())
+	if m.Sel.Diagrams == "sidebar" && m.frameWidth() >= 80 && len(m.Tab.Shapes) > 0 {
+		sheet, _ := m.twoBoxWidths()
+		w = sheet - m.styles().Box.GetHorizontalPadding()
 	}
 	if w < 20 {
 		w = 20
@@ -102,7 +107,7 @@ func (m Model) pageSize() int {
 }
 
 func sheetVisible(m Model) int {
-	n := m.Height - 10
+	n := m.Height - 11
 	if n < 3 {
 		return 3
 	}
@@ -120,57 +125,57 @@ func clampAutoMs(ms int) int {
 }
 
 func readerView(m Model) string {
-	st := theme.SetBorder(theme.Apply(theme.Must(m.Sel.Theme)), m.Sel.Border)
-	box := st.Box
-	if m.Width > 0 {
-		w := m.Width - box.GetHorizontalMargins()
-		if w > 0 {
-			box = box.Width(w)
-		}
-	}
-
-	title := box.Render(readerTitle(m))
+	st := m.styles()
+	box := m.bodyBox(st)
 	sheet := renderSheet(m, st)
 	diagrams := renderDiagrams(st, m.Tab.Shapes)
 	body := layoutReaderBody(m, st, box, sheet, diagrams)
-	footer := st.Footer.Render(readerFooter(m))
-	return lipgloss.JoinVertical(lipgloss.Left, title, body, footer)
-}
 
-func readerTitle(m Model) string {
-	return fmt.Sprintf("terminal GEETARD — read ── %s — %s  v%d  capo %s",
-		m.Tab.Artist, m.Tab.Song, m.Tab.Version, m.Tab.Capo)
-}
-
-func readerFooter(m Model) string {
-	foot := "j/k scroll   space page   a autoscroll   s settings   ? help   q back"
+	context := strings.TrimSpace(m.Tab.Artist + " — " + m.Tab.Song)
+	if strings.TrimSpace(m.Tab.Song) == "" {
+		context = strings.TrimSpace(m.Tab.Artist)
+	}
+	meta := tabMetaLine(m.Tab)
 	if m.AutoOn {
-		foot += fmt.Sprintf("   autoscroll * %dms", m.AutoMs)
+		if meta != "" {
+			meta += "  ·  "
+		}
+		meta += fmt.Sprintf("autoscroll %dms", m.AutoMs)
 	}
-	if m.Status != "" {
-		foot = m.Status + "   " + foot
+	return m.chrome("read", context, meta, body,
+		"j/k scroll · space page · a autoscroll · p print · s settings · ? help · q back")
+}
+
+func tabMetaLine(t client.TabDetail) string {
+	var parts []string
+	if t.Type != "" {
+		parts = append(parts, t.Type)
 	}
-	return foot
+	if t.Version > 0 {
+		parts = append(parts, fmt.Sprintf("v%d", t.Version))
+	}
+	if t.Capo != "" && t.Capo != "0" {
+		parts = append(parts, "capo "+t.Capo)
+	}
+	if t.Tuning != "" {
+		parts = append(parts, t.Tuning)
+	}
+	if t.Difficulty != "" {
+		parts = append(parts, t.Difficulty)
+	}
+	if t.Rating > 0 {
+		parts = append(parts, fmt.Sprintf("★ %.1f", t.Rating))
+	}
+	return strings.Join(parts, "  ·  ")
 }
 
 func layoutReaderBody(m Model, st theme.Styles, box lipgloss.Style, sheet, diagrams string) string {
 	mode := m.Sel.Diagrams
-	sidebar := mode == "sidebar" && m.Width >= 80 && diagrams != ""
-	below := diagrams != "" && (mode == "below" || (mode == "sidebar" && m.Width < 80))
+	sidebar := mode == "sidebar" && m.frameWidth() >= 80 && diagrams != ""
+	below := diagrams != "" && (mode == "below" || (mode == "sidebar" && m.frameWidth() < 80))
 	switch {
 	case sidebar:
-		avail := m.Width
-		if hm := st.Box.GetHorizontalMargins(); avail > hm {
-			avail -= hm
-		}
-		sheetW := avail * 2 / 3
-		diagW := avail - sheetW
-		if sheetW < 1 {
-			sheetW = 1
-		}
-		if diagW < 1 {
-			diagW = 1
-		}
+		sheetW, diagW := m.twoBoxWidths()
 		left := st.Box.Width(sheetW).Render(sheet)
 		right := st.Box.Width(diagW).Render(diagrams)
 		return lipgloss.JoinHorizontal(lipgloss.Top, left, right)

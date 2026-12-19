@@ -1,10 +1,12 @@
 package tui
 
 import (
+	"os"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"geetard/internal/client"
 	"geetard/internal/config"
 	"geetard/internal/library"
@@ -132,7 +134,7 @@ func TestSettingsView_hasPreview(t *testing.T) {
 	m.Width, m.Height = 100, 30
 	m.State = StateSettings
 	body := viewString(m.View())
-	for _, w := range []string{"Theme", "Border", "Density", "Autoscroll", "Scroll speed", "Diagrams", "Preview"} {
+	for _, w := range []string{"Theme", "Border", "Density", "Autoscroll", "Scroll speed", "Diagrams", "PREVIEW"} {
 		if !strings.Contains(body, w) {
 			t.Fatal("missing", w, body)
 		}
@@ -183,7 +185,7 @@ func TestHelpView_mentionsProxyAndKeys(t *testing.T) {
 	m.Width, m.Height = 80, 24
 	m.State = StateHelp
 	body := viewString(m.View())
-	for _, w := range []string{"freetar.de", "ultimate-guitar.com", "s settings", "a autoscroll", "l library"} {
+	for _, w := range []string{"tabs.utilibre.org", "ultimate-guitar.com", "s settings", "a autoscroll", "l library"} {
 		if !strings.Contains(body, w) {
 			t.Fatal("missing", w, body)
 		}
@@ -237,6 +239,50 @@ func TestSearchView_noResultsAndCursor(t *testing.T) {
 	}
 	if !strings.Contains(body, "/ zzzz|") {
 		t.Fatal("missing query cursor", body)
+	}
+}
+
+func TestReader_pWritesPDF(t *testing.T) {
+	dir := t.TempDir()
+	m := New(client.New("http://127.0.0.1:1", "http://127.0.0.1:1"), config.Defaults(), t.TempDir())
+	m.PrintDir = dir
+	m.State = StateReader
+	m.Tab = client.TabDetail{Artist: "Willie Nelson", Song: "Always On My Mind", Version: 3, Raw: "[ch]G[/ch]\nhello"}
+	m.Lines = client.Render(m.Tab.Raw)
+	next, _ := m.Update(press("p"))
+	got := next.(Model)
+	if !strings.Contains(got.Status, "printed") {
+		t.Fatal(got.Status)
+	}
+	ents, err := os.ReadDir(dir)
+	if err != nil || len(ents) != 1 || !strings.HasSuffix(ents[0].Name(), ".pdf") {
+		t.Fatalf("%+v %v", ents, err)
+	}
+}
+
+func TestViews_fitWidth(t *testing.T) {
+	base := New(client.New("http://127.0.0.1:1", "http://127.0.0.1:1"), config.Defaults(), t.TempDir())
+	base.Results = client.SearchPage{Query: "nelson", Page: 1, TotalPages: 2, Results: []client.SearchResult{
+		{Artist: "Willie Nelson", Song: "Always On My Mind", Type: "Chords", Rating: 4.8},
+	}}
+	base.Tab = client.TabDetail{Artist: "Willie Nelson", Song: "Always On My Mind", Version: 3, Capo: "1",
+		Tuning: "E A D G B E (Standard)", Difficulty: "novice", Rating: 4.8,
+		Raw:    "[ch]G[/ch]        [ch]D[/ch]\nMaybe I didn't love you   quite as often as I could have",
+		Shapes: []client.ChordShape{{Name: "G", Lines: []string{"  e |-3-"}}}}
+	base.Lines = client.Render(base.Tab.Raw)
+	base.Sel.Diagrams = "sidebar"
+	base.Saved = []library.Record{{Artist: "Willie Nelson", Song: "Always On My Mind", Type: "Chords"}}
+
+	for _, w := range []int{80, 100, 120} {
+		for _, state := range []State{StateSearch, StateReader, StateLibrary, StateSettings, StateHelp} {
+			m := base
+			m.Width, m.Height, m.State = w, 30, state
+			for _, line := range strings.Split(viewString(m.View()), "\n") {
+				if got := lipgloss.Width(line); got > w {
+					t.Fatalf("%s at %d: line width %d: %q", state, w, got, line)
+				}
+			}
+		}
 	}
 }
 

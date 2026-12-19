@@ -1,35 +1,23 @@
 package tui
 
-import (
-	"charm.land/lipgloss/v2"
-	"geetard/internal/theme"
-)
-
-const helpBody = `terminal GEETARD talks to freetar.de (and fallback instances).
+const helpBody = `terminal GEETARD talks to tabs.utilibre.org (and fallback freetar instances).
 It never requests ultimate-guitar.com.
 
 / search     enter open     n/p page
 l library    j/k scroll     space page
-a autoscroll [ ] speed      s settings
-t theme      ? help         q back/quit
+a autoscroll [ ] speed      p print
+s settings   t theme        ? help
+q back/quit
+
+Print writes a PDF for one-man-band use: Letter page,
+big Courier type, 0.5 in margins, chords and lyrics on
+one sheet when the song fits.
+
 Wide chord sheets use 2–3 columns. Every opened tab is saved.`
 
 func helpView(m Model) string {
-	st := theme.SetBorder(theme.Apply(theme.Must(m.Sel.Theme)), m.Sel.Border)
-	box := st.Box
-	if m.Width > 0 {
-		w := m.Width - box.GetHorizontalMargins()
-		if w > 0 {
-			box = box.Width(w)
-		}
-	}
-
-	title := box.Render("terminal GEETARD — help")
+	st := m.styles()
+	box := m.bodyBox(st)
 	body := box.Render(st.Body.Render(helpBody))
-	foot := "esc back   q quit"
-	if m.Status != "" {
-		foot = m.Status + "   " + foot
-	}
-	footer := st.Footer.Render(foot)
-	return lipgloss.JoinVertical(lipgloss.Left, title, body, footer)
+	return m.chrome("help", "keys · catalog · print", "v"+appVersion, body, "esc back · q quit")
 }

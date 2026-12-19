@@ -42,6 +42,11 @@ func DataDir() string {
 	return filepath.Join(home, ".local", "share", "geetard")
 }
 
+// PrintDir is where print-ready PDFs go.
+func PrintDir() string {
+	return filepath.Join(DataDir(), "print")
+}
+
 func Load(dir string) (Selections, string, error) {
 	def := Defaults()
 	b, err := os.ReadFile(filepath.Join(dir, "selections.json"))

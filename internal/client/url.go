@@ -7,21 +7,22 @@ import (
 )
 
 const (
-	DefaultSearchHost = "https://freetar.habedieeh.re"
-	DefaultTabHost    = "https://freetar.habedieeh.re"
+	DefaultSearchHost = "https://tabs.utilibre.org"
+	DefaultTabHost    = "https://tabs.utilibre.org"
 )
 
-// Public freetar instances. freetar.de search is often a dead Oops page;
-// later hosts are fallbacks, including freetar.de which can still serve tabs.
+// Public freetar instances. tabs.utilibre.org currently answers searches;
+// freetar.habedieeh.re often says "Oops" and freetar.de is behind a
+// Cloudflare challenge, so they are kept only as fallbacks.
 var DefaultSearchHosts = []string{
+	"https://tabs.utilibre.org",
 	"https://freetar.habedieeh.re",
-	"https://tabs.adast.dk",
 	"https://freetar.de",
 }
 
 var DefaultTabHosts = []string{
+	"https://tabs.utilibre.org",
 	"https://freetar.habedieeh.re",
-	"https://tabs.adast.dk",
 	"https://freetar.de",
 }
 

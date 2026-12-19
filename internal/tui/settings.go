@@ -138,16 +138,9 @@ func (m Model) applySetting(s settingSpec, val string) Model {
 }
 
 func settingsView(m Model) string {
-	st := theme.SetBorder(theme.Apply(theme.Must(m.Sel.Theme)), m.Sel.Border)
-	box := st.Box
-	if m.Width > 0 {
-		w := m.Width - box.GetHorizontalMargins()
-		if w > 0 {
-			box = box.Width(w)
-		}
-	}
-
-	title := box.Render("terminal GEETARD — settings")
+	st := m.styles()
+	box := m.bodyBox(st)
+	avail := m.contentWidth(st)
 
 	cat := settingsCatalog()
 	idx := clampIdx(m.SettingIdx, len(cat))
@@ -155,7 +148,8 @@ func settingsView(m Model) string {
 	vIdx := clampIdx(m.ValueIdx, len(spec.Values))
 
 	var left, mid strings.Builder
-	left.WriteString("Settings\n\n")
+	left.WriteString(st.Meta.Render("SETTING"))
+	left.WriteString("\n\n")
 	for i, s := range cat {
 		mark := "[ ]"
 		if i == idx {
@@ -163,15 +157,16 @@ func settingsView(m Model) string {
 		}
 		line := mark + " " + s.Name
 		if !m.InValues && i == idx {
-			line = st.Selected.Render(line)
+			line = st.Selected.Render("▸ " + line)
 		} else {
-			line = st.Body.Render(line)
+			line = st.Body.Render("  " + line)
 		}
 		left.WriteString(line)
 		left.WriteByte('\n')
 	}
 
-	mid.WriteString("Options\n\n")
+	mid.WriteString(st.Meta.Render("OPTION"))
+	mid.WriteString("\n\n")
 	applied := spec.Get(m.Sel)
 	for i, v := range spec.Values {
 		mark := "[ ]"
@@ -180,50 +175,37 @@ func settingsView(m Model) string {
 		}
 		line := mark + " " + v
 		if m.InValues && i == vIdx {
-			line = st.Selected.Render(line)
+			line = st.Selected.Render("▸ " + line)
 		} else {
-			line = st.Body.Render(line)
+			line = st.Body.Render("  " + line)
 		}
 		mid.WriteString(line)
 		mid.WriteByte('\n')
 	}
 
 	hovered := spec.Values[vIdx]
-	preview := "Preview\n\n" + settingsPreview(spec, hovered, st)
-	desc := "Description\n\n" + spec.Description
+	preview := st.Meta.Render("PREVIEW") + "\n\n" + settingsPreview(spec, hovered, st)
 
 	leftW, midW := 22, 20
-	prevW := 36
-	if m.Width > 0 {
-		avail := m.Width - box.GetHorizontalFrameSize() - box.GetHorizontalMargins()
-		if avail > 60 {
-			leftW = avail / 4
-			midW = avail / 4
-			prevW = avail - leftW - midW
-		}
+	prevW := avail - leftW - midW
+	if prevW < 20 {
+		prevW = 20
 	}
-	if leftW < 1 {
-		leftW = 1
-	}
-	if midW < 1 {
-		midW = 1
-	}
-	if prevW < 1 {
-		prevW = 1
+	if avail > 60 {
+		leftW = avail / 4
+		midW = avail / 4
+		prevW = avail - leftW - midW
 	}
 
 	cols := lipgloss.JoinHorizontal(lipgloss.Top,
-		lipgloss.NewStyle().Width(leftW).Render(strings.TrimRight(left.String(), "\n")),
-		lipgloss.NewStyle().Width(midW).Render(strings.TrimRight(mid.String(), "\n")),
-		lipgloss.NewStyle().Width(prevW).Render(preview),
+		lipgloss.NewStyle().Width(leftW).MaxWidth(leftW).Render(strings.TrimRight(left.String(), "\n")),
+		lipgloss.NewStyle().Width(midW).MaxWidth(midW).Render(strings.TrimRight(mid.String(), "\n")),
+		lipgloss.NewStyle().Width(prevW).MaxWidth(prevW).Render(preview),
 	)
+	desc := st.Meta.Render("DESCRIPTION") + "\n\n" + st.Body.Render(spec.Description)
 	body := box.Render(cols + "\n\n" + desc)
-	foot := "esc back   j/k move   h/l pane   enter select   q quit"
-	if m.Status != "" {
-		foot = m.Status + "   " + foot
-	}
-	footer := st.Footer.Render(foot)
-	return lipgloss.JoinVertical(lipgloss.Left, title, body, footer)
+	return m.chrome("settings", "", "", body,
+		"esc back · j/k move · h/l pane · enter select · q quit")
 }
 
 func settingsPreview(spec settingSpec, hovered string, st theme.Styles) string {

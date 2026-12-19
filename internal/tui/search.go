@@ -5,9 +5,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 	"geetard/internal/client"
-	"geetard/internal/theme"
 )
 
 type searchMsg struct {
@@ -96,7 +94,7 @@ func (m Model) updateSearchKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func searchVisible(m Model) int {
-	n := m.Height - 12
+	n := m.Height - 13
 	if n < 3 {
 		return 3
 	}
@@ -134,24 +132,16 @@ func (m Model) searchPage(delta int) (tea.Model, tea.Cmd) {
 }
 
 func searchView(m Model) string {
-	st := theme.SetBorder(theme.Apply(theme.Must(m.Sel.Theme)), m.Sel.Border)
-	box := st.Box
-	if m.Width > 0 {
-		w := m.Width - box.GetHorizontalMargins()
-		if w > 0 {
-			box = box.Width(w)
-		}
-	}
-
-	title := box.Render("terminal GEETARD — search")
+	st := m.styles()
+	box := m.bodyBox(st)
 
 	var b strings.Builder
-	b.WriteString("/ ")
-	b.WriteString(m.Query)
+	b.WriteString("/ " + m.Query)
 	if m.Querying {
 		b.WriteString("|")
 	}
 	b.WriteString("\n\n")
+
 	if len(m.Results.Results) == 0 {
 		switch {
 		case m.Status == "searching…":
@@ -162,7 +152,12 @@ func searchView(m Model) string {
 			b.WriteString(st.Body.Render("type / then a song or artist"))
 		}
 	} else {
-		fmt.Fprintf(&b, "%-22s %-28s %-8s %s\n", "ARTIST", "SONG", "TYPE", "★")
+		head := fmt.Sprintf("  %-22s %-30s %-8s %s", "ARTIST", "SONG", "TYPE", "RATING")
+		b.WriteString(st.Meta.Render(head))
+		b.WriteString("\n")
+		b.WriteString(st.Rule.Render(strings.Repeat("─", len([]rune(head)))))
+		b.WriteString("\n")
+
 		rows := searchVisible(m)
 		start := 0
 		if m.Cursor >= rows {
@@ -174,22 +169,21 @@ func searchView(m Model) string {
 		}
 		for i := start; i < end; i++ {
 			r := m.Results.Results[i]
-			line := fmt.Sprintf("%-22s %-28s %-8s %.1f", r.Artist, r.Song, r.Type, r.Rating)
+			line := fmt.Sprintf("%-22s %-30s %-8s %.1f", r.Artist, r.Song, r.Type, r.Rating)
 			if i == m.Cursor {
-				line = st.Selected.Render(line)
+				line = "▸ " + line
+				b.WriteString(st.Selected.Render(line))
 			} else {
-				line = st.Body.Render(line)
+				b.WriteString(st.Body.Render("  " + line))
 			}
-			b.WriteString(line)
 			b.WriteByte('\n')
 		}
 	}
 
-	body := box.Render(strings.TrimRight(b.String(), "\n"))
-	foot := "enter open   n/p page   / search   l library   s settings   ? help   q quit"
-	if m.Status != "" {
-		foot = m.Status + "   " + foot
+	context := ""
+	if m.Results.TotalPages > 1 {
+		context = fmt.Sprintf("page %d/%d", m.Results.Page, m.Results.TotalPages)
 	}
-	footer := st.Footer.Render(foot)
-	return lipgloss.JoinVertical(lipgloss.Left, title, body, footer)
+	return m.chrome("search", context, "", box.Render(strings.TrimRight(b.String(), "\n")),
+		"enter open · n/p page · / search · l library · s settings · ? help · q quit")
 }
